@@ -28,7 +28,7 @@
   <main class="main">
     <header class="topbar"><div class="top-left"><button class="icon-button menu-toggle" id="menuButton" aria-label="메뉴 열기">☰</button><span class="breadcrumb">MATCHSCOPE</span><span class="crumb-sep">/</span><span class="breadcrumb-strong">경기 분석 센터</span></div><div class="top-right"><span class="status-pill"><span class="green-pulse"></span><span id="dataMode">LIVE DATA</span></span><button class="icon-button" id="refreshTop" title="새로고침" aria-label="새로고침">↻</button><div class="avatar">MS</div></div></header>
     <div class="content">
-      <div class="hero"><div class="hero-text"><div class="eyebrow"><span class="eyebrow-line"></span> YOUR ANALYSIS COMMAND CENTER</div><h1>경기를 읽는 <em>새로운 시선.</em></h1><p>13개 리그의 경기 일정, 최근 전적, 승패 확률과 득점 예측까지 한곳에서 확인하세요.</p></div><div class="hero-decoration" aria-hidden="true"><div class="orbit orbit1"></div><div class="orbit orbit2"></div><div class="orbit orbit3"></div><div class="hero-ball">◎</div></div></div>
+      <div class="hero"><div class="hero-text"><div class="eyebrow"><span class="eyebrow-line"></span> YOUR ANALYSIS COMMAND CENTER</div><h1>경기를 읽는 <em>새로운 시선.</em></h1><p>22개 리그·대회의 경기 일정, 최근 전적, 승패 확률과 득점 예측까지 한곳에서 확인하세요.</p></div><div class="hero-decoration" aria-hidden="true"><div class="orbit orbit1"></div><div class="orbit orbit2"></div><div class="orbit orbit3"></div><div class="hero-ball">◎</div></div></div>
       <div class="metrics"><div class="metric"><div class="metric-icon">◷</div><div class="metric-label">선택 날짜</div><div class="metric-value" id="metricDate">—</div><div class="metric-foot">한국 시간 기준</div></div><div class="metric"><div class="metric-icon">▤</div><div class="metric-label">확인된 경기</div><div class="metric-value" id="metricGames">—</div><div class="metric-foot" id="metricGamesFoot">조회 전</div></div><div class="metric"><div class="metric-icon">◉</div><div class="metric-label">선택된 리그</div><div class="metric-value" id="metricLeagues">13<span class="unit">개</span></div><div class="metric-foot">축구 · 야구 · 농구</div></div><div class="metric"><div class="metric-icon">▥</div><div class="metric-label">데이터 상태</div><div class="metric-value metric-status" id="metricStatus">대기 중</div><div class="metric-foot" id="metricSource">무료 데이터 소스</div></div></div>
       <div class="section-header"><div><div class="overline">GAME EXPLORER</div><h2>경기 일정 및 분석</h2><p>경기를 선택하면 확률 모델과 근거 데이터를 자세히 확인할 수 있습니다.</p></div><div class="section-header-actions"><button class="outline-btn" id="exportBtn" title="경기 목록 CSV 저장">↓ <span>CSV 내보내기</span></button><button class="outline-btn" id="sampleBtn" title="가상 예시로 화면 체험">샘플 체험</button></div></div>
       <div class="toolbar"><div class="date-panel"><button id="prevDate" class="date-arrow" aria-label="전날">‹</button><div class="date-picker-wrap"><label for="dateInput">분석 기준 날짜</label><input id="dateInput" type="date" aria-label="분석 날짜"></div><button id="nextDate" class="date-arrow" aria-label="다음날">›</button><button class="today-btn" id="todayBtn">오늘</button></div><button class="primary-btn" id="searchBtn"><span class="search-icon">⌕</span> 경기 검색 및 분석</button></div>
@@ -190,15 +190,15 @@
    const html=list.map(p=>'<div class="score-chip"><span>'+safe(p.role||'')+' '+safe(p.name)+(p.uncertain?' · 출전 불확실':'')+'</span><em>'+(p.starts!=null?'선발 '+p.starts+'회':'등록')+'</em></div>').join('');
    return '<section class="subcard evidence"><h4>'+safe(v.team)+' · '+label+' '+list.length+'/'+v.n+'</h4>'+
     (v.expected?.reference?'<p>기준 경기 '+safe(fmtDate(v.expected.reference))+' · 최근 최대 3경기에서 확인한 선발 횟수</p>':'')+
-    (html||'<p>선발 기록을 확보하지 못했습니다.</p>')+
+    (html||'<p>이 제공처에서 선발 기록을 확보하지 못했습니다.</p>')+
     (list.length<v.n?'<p>자료 부족으로 '+(v.n-list.length)+'자리 미정</p>':'')+
     (v.expected?.changes||[]).map(x=>'<p>'+safe(x)+'</p>').join('')+
     (s.upcoming?'<h4>부상·징계 및 출전 상태</h4>'+(v.availability.length?v.availability.map(a=>'<p>'+safe(a.name)+' · '+safe(a.label)+' ('+safe(a.status)+') '+sourceLink(a.url,a.source)+(a.note?'<br>'+safe(a.note):'')+'</p>').join(''):'<p>명단 미확보 · 결장자가 없다고 볼 수 없습니다.</p>'):'')+
     '<details><summary>이전 경기별 선발 확인</summary>'+v.frames.map(f=>'<p>'+sourceLink(f.url,fmtDate(f.date)+' · '+f.opponent)+'<br>'+safe(f.rows.join(', ')||'선발 미수신')+'</p>').join('')+'</details></section>';
   };
-  const rows=s.rows.map(([site,score,url,note])=>{
+  const rows=s.rows.map(([site,score,url,note,manual])=>{
    const [h,a]=score?score.split('–').map(Number):[];
-   return '<div class="forecast-row">'+sourceLink(url,site)+'<b>'+(score?(h>a?'홈 승':h===a?'무승부':'원정 승')+' · '+safe(score):'스코어 미확인')+'</b>'+(note?'<small>'+safe(note)+'</small>':'')+'</div>';
+   return '<div class="forecast-row">'+sourceLink(url,site)+(manual?'<small>12/19 원문 확인</small>':'<small>자동 조회</small>')+'<b>'+(score?(h>a?'홈 승':h===a?'무승부':'원정 승')+' · '+safe(score):'스코어 미확인')+'</b>'+(note?'<small>'+safe(note)+'</small>':'')+'</div>';
   }).join('');
   const query=encodeURIComponent(d.game.home.name+' vs '+d.game.away.name+' '+d.game.date.slice(0,10)+' prediction score');
   return '<section class="subcard evidence"><div class="panel-title">해외 전망 비교 · 홈팀 점수 먼저</div>'+
