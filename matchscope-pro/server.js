@@ -7,12 +7,13 @@ const PORT=process.env.PORT||3000,ROOT=path.resolve(__dirname,'public');
 function send(res,status,payload){res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','access-control-allow-origin':'same-origin'});res.end(JSON.stringify(payload));}
 function validDate(day){if(!/^\d{4}-\d{2}-\d{2}$/.test(day||''))return false;const d=new Date(day+'T12:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===day&&Number(day.slice(0,4))>=2020&&Number(day.slice(0,4))<=2035;}
 function demoGames(day){const t=new Date(day+'T08:00:00Z').getTime(),sports={soccer:1,baseball:1,basketball:1};
- return LEAGUES.map((l,i)=>{const homes=['서울','울산','아스널','레알 마드리드','바이에른 뮌헨','인터 밀란','파리 생제르맹','가시마','LG','LA 다저스','요미우리','서울 SK','LA 레이커스'];
- const aways=['전북','포항','리버풀','바르셀로나','도르트문트','유벤투스','마르세유','우라와','두산','뉴욕 양키스','한신','창원 LG','보스턴'];
+ const pairs={kleague1:['서울','전북'],kleague2:['부산','수원'],epl:['아스널','리버풀'],championship:['왓퍼드','볼턴'],laliga:['레알 마드리드','바르셀로나'],bundesliga:['바이에른 뮌헨','도르트문트'],seriea:['인터 밀란','유벤투스'],ligue1:['파리 생제르맹','마르세유'],eredivisie:['아약스','PSV'],j1:['가시마','우라와'],kbo:['LG','두산'],mlb:['LA 다저스','뉴욕 양키스'],npb:['요미우리','한신'],kbl:['서울 SK','창원 LG'],nba:['LA 레이커스','보스턴']};
+ return LEAGUES.map((l,i)=>{
+ const [home,away]=pairs[l.id]||['홈 대표팀','원정 대표팀'];
  const date=new Date(t+(i%7)*3600000).toISOString();
  return {id:'demo:'+l.id+':0',source:'가상 샘플 데이터',sourceType:'demo',externalId:'demo-'+i,league:l.id,leagueName:l.name,sport:l.sport,date,status:'scheduled',statusText:'DEMO',
- home:{id:'demo-home-'+l.id,name:homes[i],short:homes[i],score:null,logo:null,record:null},
- away:{id:'demo-away-'+l.id,name:aways[i],short:aways[i],score:null,logo:null,record:null},venue:null,detail:null,odds:null,demo:true};});}
+ home:{id:'demo-home-'+l.id,name:home,short:home,score:null,logo:null,record:null},
+ away:{id:'demo-away-'+l.id,name:away,short:away,score:null,logo:null,record:null},venue:null,detail:null,odds:null,demo:true};});}
 function demoHistory(game){
  const out=[],date=new Date(game.date).getTime();
  for(const side of ['home','away'])for(let i=0;i<8;i++){
