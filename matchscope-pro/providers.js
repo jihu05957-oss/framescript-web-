@@ -78,7 +78,9 @@ async function tsdbSchedule(l,date){
 }
 function comparableName(v){return String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
  .replace(/\b(football club|fc|cf|afc|sc|club|national team)\b/g,'').replace(/[^a-z0-9가-힣]+/g,'').trim();}
-function namesEqual(a,b){const x=comparableName(a),y=comparableName(b);return x===y||(x.length>=4&&y.length>=4&&(x.includes(y)||y.includes(x)));}
+const variants={racingdesantander:'racingsantander',koln:'cologne',laclippers:'losangelesclippers',jefunitedichiharachiba:'jefunitedchiba'};
+function canonicalTeam(s){const k=comparableName(s);return variants[k]||k;}
+function namesEqual(a,b){const x=canonicalTeam(a),y=canonicalTeam(b);return !!x&&!!y&&(x===y||(x.length>=4&&y.length>=4&&(x.includes(y)||y.includes(x))));}
 function unique(games){
  const out=[];
  for(const g of games){if(!g?.date||!g.home||!g.away)continue;
@@ -252,4 +254,4 @@ async function detail(g){
  return {history,extra,errors,strength:match?.strength||null};
 }
 
-module.exports={LEAGUES,listDay,findGame,detail,getJson,SOURCE_HEALTH,normalizeESPN,normalizeTSDB,kst,parseInjuryRows,parseLeaderRows};
+module.exports={unique,LEAGUES,listDay,findGame,detail,getJson,SOURCE_HEALTH,normalizeESPN,normalizeTSDB,kst,parseInjuryRows,parseLeaderRows};
