@@ -1,6 +1,6 @@
 'use strict';
 const {leagueById}=require('./leagues');
-const {previews,key,news}=require('./previews');
+const {previews,key,news,fpURL,injuryTables}=require('./previews');
 const {statusRank}=require('./insights');
 const {parseInjuryRows}=require('./providers');
 const memo=new Map(),waiting=[];
@@ -28,8 +28,8 @@ function players(d,id,sport){
  const rows=[];
  function add(name,pos,starter){
  if(!name||rows.some(p=>p.name===name))return;
- const raw=String(pos?.abbreviation||pos?.name||pos||'').toUpperCase();
- const role=sport==='soccer'?(/^G|KEEP/.test(raw)?'GK':/BACK|DEF|^D|^[LRC]B/.test(raw)?'DF':/MID|M/.test(raw)?'MF':/FORWARD|^F|WING|STRIKER|^ST/.test(raw)?'FW':''):sport==='basketball'?raw.split('-')[0]:raw;
+ const raw=String(pos?.abbreviation||pos?.name||(typeof pos==="string"?pos:"")||'').toUpperCase();
+ const role=sport==='soccer'?(/^G|KEEP/.test(raw)?'GK':/BACK|DEF|^D|^[LRC]B|^CD|^[LR]CD|^C[LR]D|^D[LR]?C|^CD[LR]|^[LR]-CD/.test(raw)?'DF':/MID|M/.test(raw)?'MF':/FORWARD|^F|^[LR]F|WING|STRIKER|^ST/.test(raw)?'FW':''):sport==='basketball'?raw.split('-')[0]:raw;
  rows.push({name,role,starter:starter===true||starter===1||starter==='true'});
  }
  for(const t of arr(d.rosters))if(same(t.team?.id,id))for(const p of arr(t.roster))add(p.athlete?.displayName,p.position||p.athlete?.position,p.starter);
@@ -82,6 +82,8 @@ async function scout(d,fetcher=read){
  const fplUrl='https://fantasy.premierleague.com/api/bootstrap-static/';
  const fpl=get(upcoming&&g.league==='epl'?fplUrl:null);
  const foreign=previews(g,fetcher);
+ const fpLink=upcoming&&fpURL(g);
+ const injuries=fpLink?fetcher(fpLink,true).then(html=>injuryTables(g,html)).catch(()=>[[],[]]):Promise.resolve([[],[]]);
  const teams=await Promise.all(['home','away'].map(async side=>{
  const team=g[side],injUrl=upcoming&&espn?root+'/teams/'+encodeURIComponent(team.id)+'/injuries':null;
  const injury=get(injUrl);
@@ -100,6 +102,12 @@ async function scout(d,fetcher=read){
  }
  if(upcoming)for(const t of arr(event?.injuries))if(same(t.team?.id,team.id))for(const p of arr(t.injuries)){
  if(p.athlete?.displayName&&typeof p.status==='string')availability.push({name:p.athlete.displayName,status:p.status,source:'ESPN 경기 정보',url:urlFor(g)});
+ }
+ const poolNames=[...new Set(frames.flatMap(f=>f.rows.map(p=>p.name)))];
+ for(const a of (await injuries)[side==='home'?0:1]){
+  const candidates=poolNames.filter(full=>norm(full)===norm(a.name)||norm(full[0]+' '+full.split(' ').slice(1).join(' '))===norm(a.name));
+  if(candidates.length===1)a.alias=candidates[0];
+  availability.push(a);
  }
  const unique=[...new Map(availability.map(a=>[norm(a.name)+'|'+a.status+'|'+a.source,a])).values()];
  const full=actual.length===n;
