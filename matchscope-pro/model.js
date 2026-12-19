@@ -36,6 +36,21 @@ function distribution(mh,ma,sport,sd){
  }
  const sum=arr.reduce((s,x)=>s+x.p,0);return arr.map(x=>({...x,p:x.p/sum}));
 }
+function verdict(dist,rank,lines,sport,defaultLine){
+ const pick=rank[0],sign={home:1,away:-1,draw:0}[pick.id];
+ const margins=new Map();
+ const tied=Math.abs(pick.prob-rank[1].prob)<1e-9;
+ if(!tied)for(const x of dist){
+  const diff=x.h-x.a;
+  if(Math.sign(diff)!==sign)continue;
+  margins.set(diff,(margins.get(diff)||0)+x.p);
+ }
+ const [diff,mass]=[...margins].sort((a,b)=>b[1]-a[1])[0]||[null,null];
+ const scores=diff===null?[]:dist.filter(x=>x.h-x.a===diff).sort((a,b)=>b.p-a.p).slice(0,3);
+ const totals=lines.filter(x=>sport==='soccer'?x.line>=2.5:Math.abs(x.line-defaultLine)<=(sport==='basketball'?5:1))
+ .map(({line,over,under})=>({line,over,under,side:Math.abs(over-under)<.00001?'균형':over>under?'오버':'언더',p:Math.max(over,under)}));
+ return {side:tied?'tie':pick.id,prob:pick.prob,diff,mass,scores,totals};
+}
 function model(game,history=[],context={}){
  const sport=game.sport,base=BASE[sport];if(!base)throw Error('지원되지 않는 종목');
  const h=form(history,game.home.id,game.date),a=form(history,game.away.id,game.date);
@@ -58,7 +73,7 @@ function model(game,history=[],context={}){
    explanation:[why,'자료가 부족한 상태에서 리그 평균과 홈 이점만으로 승자를 예측하면 일본–브라질 등 전력 차이가 있는 경기에서 근거 없이 홈팀이 유리해지는 오류가 발생합니다.',
     '현재는 신뢰할 수 있는 양 팀의 실전 전적이 확보되지 않아 승무패·예상 득점·언더오버 수치 공개를 보류합니다.',
     '부상·선발·상대 전력 차이·국가대표팀 랭킹을 검증 가능한 자료로 확인한 뒤 반영해야 합니다.'],
-   isFinished:game.status==='final',modelVersion:'1.2.0'
+   isFinished:game.status==='final',modelVersion:'1.3.0'
   };
  }
  const prior=international?[1.3,1.3]:(PRIOR[game.league]||[base.home,base.away]),neutral=(prior[0]+prior[1])/2;
@@ -97,8 +112,8 @@ function model(game,history=[],context={}){
  explanation.push('최근 득실점과 고정 기준값을 사용하며 국가대표 경기에는 자체 Elo도 적용합니다. 선발·부상·시장 배당·외부 전망은 확률 계산에서 제외합니다.');
  return {sport,league:game.league,gameId:game.id,home:h,away:a,strength:hasElo?strength:null,available:true,expected:{home:expH,away:expA,total:expH+expA},
  probabilities:{home,draw:sport==='soccer'?draw:null,away,btts:sport==='soccer'?btts:null},
- trace:{prior,neutral,hw,aw,hOff,hDef,aOff,aDef,sd:base.sd,elo:international&&hasElo?clamp((strength.homeRating-strength.awayRating)/550,-0.55,0.55):null},lines,topScores:dist.sort((x,y)=>y.p-x.p).slice(0,5),rank,choices,defaultLine,confidence,
+ verdict:verdict(dist,rank,lines,sport,defaultLine),trace:{prior,neutral,hw,aw,hOff,hDef,aOff,aDef,sd:base.sd,elo:international&&hasElo?clamp((strength.homeRating-strength.awayRating)/550,-0.55,0.55):null},lines,topScores:dist.sort((x,y)=>y.p-x.p).slice(0,5),rank,choices,defaultLine,confidence,
  dataQuality:{usedCompletedGames:sample,homeGames:h.count,awayGames:a.count,level:confidence,source:'실제 최근 경기 기반 수축평균 + 확률분포',note:international?'최근 24개월 A매치 기록과 자체 Elo를 결합한 검증 전 추정치 · 데이터 마지막 경기 '+(strength.sourceLastMatch||'미확인'):sample<12?'경기 표본이 적어 불확실성이 큽니다.':'선발·부상·상대 전력 등 변수는 미반영'},
- explanation,isFinished:game.status==='final',modelVersion:'1.2.0'};
+ explanation,isFinished:game.status==='final',modelVersion:'1.3.0'};
 }
-module.exports={BASE,model,poisson,form};
+module.exports={verdict,BASE,model,poisson,form};
