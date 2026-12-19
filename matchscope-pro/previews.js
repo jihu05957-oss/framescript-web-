@@ -2,7 +2,7 @@
 const slug=x=>String(x).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const alias={'newcastle-united':'newcastle','racing-de-santander':'racing-santander','tottenham-hotspur':'tottenham','manchester-united':'man-utd','manchester-city':'man-city','wolverhampton-wanderers':'wolves','leeds-united':'leeds','brighton-hove-albion':'brighton','brighton-and-hove-albion':'brighton','west-ham-united':'west-ham','afc-bournemouth':'bournemouth','nottingham-forest':'nottingham-forest','paris-saint-germain':'psg','bayern-munich':'bayern-munich','internazionale':'inter','ac-milan':'milan'};
 const key=x=>alias[slug(x)]||slug(x);
-const group={epl:'premierleague',laliga:'primeradivision',bundesliga:'bundesliga',seriea:'seriea',ligue1:'ligue1',eredivisie:'eredivisie'};
+const group={championship:'championship',epl:'premierleague',laliga:'primeradivision',bundesliga:'bundesliga',seriea:'seriea',ligue1:'ligue1',eredivisie:'eredivisie'};
 const sm='https://www.sportsmole.co.uk/football/liverpool/title-race/feature/can-spurs-win-at-anfield-saturdays-premier-league-predictions_611434.html';
 const teamNews='https://www.sportsmole.co.uk/football/brentford/injury-news/team-news/brentford-vs-newcastle-injury-suspension-list-predicted-xis_611339.html';
 const feature={
@@ -44,9 +44,15 @@ function injuryTables(g,html){
  }));
 }
 
+const eflAliases={'west-bromwich-albion':'west-brom','bolton-wanderers':'bolton','cardiff-city':'cardiff','charlton-athletic':'charlton','swansea-city':'swansea','preston-north-end':'preston','derby-county':'derby','lincoln-city':'lincoln','norwich-city':'norwich','queens-park-rangers':'qpr'};
+for(const [day,pairs] of Object.entries({
+ '18':{'west-brom-vs-sheffield-united':'2–1'},
+ '19':{'watford-vs-bolton':'1–2','birmingham-city-vs-west-ham':'2–2','bristol-city-vs-cardiff':'1–2','millwall-vs-charlton':'2–0','swansea-vs-preston':'2–1','southampton-vs-blackburn-rovers':'2–1','burnley-vs-stoke-city':'0–1','derby-vs-lincoln':'2–1','middlesbrough-vs-portsmouth':'2–0','norwich-vs-wolves':'1–1','wrexham-vs-qpr':'1–0'}
+}))for(const [pair,score] of Object.entries(pairs))feature['2026-12-'+day+'/championship/'+pair]=[['FootballPredictions',score,'https://footballpredictions.com/footballpredictions/championshippredictions/?matchday=22-2026']];
 function previewKey(g){
+ const teamKey=name=>g.league==='championship'?(eflAliases[key(name)]||key(name)):key(name);
  const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(g.date));
- return date+'/'+g.league+'/'+key(g.home.name)+'-vs-'+key(g.away.name);
+ return date+'/'+g.league+'/'+teamKey(g.home.name)+'-vs-'+teamKey(g.away.name);
 }
 function news(g,side){
  if(previewKey(g)!=='2026-12-19/epl/brentford-vs-newcastle')return [];
