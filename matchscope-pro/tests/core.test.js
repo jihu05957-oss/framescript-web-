@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const {LEAGUES}=require('../leagues'),{model}=require('../model'),{server,validDate}=require('../server');
-test('22 leagues including Eredivisie and international fixtures with all three sports',()=>{assert.equal(LEAGUES.length,22);assert.ok(LEAGUES.some(l=>l.id==='eredivisie'));assert.ok(LEAGUES.some(l=>l.id==='intl-friendly'));assert.ok(LEAGUES.some(l=>l.id==='intl-uefa-nations'));assert.deepEqual([...new Set(LEAGUES.map(x=>x.sport))].sort(),['baseball','basketball','soccer']);});
+test('23 leagues including EFL Championship, Eredivisie and international fixtures with all three sports',()=>{assert.equal(LEAGUES.length,23);assert.ok(LEAGUES.some(l=>l.id==='championship'));assert.ok(LEAGUES.some(l=>l.id==='eredivisie'));assert.ok(LEAGUES.some(l=>l.id==='intl-friendly'));assert.ok(LEAGUES.some(l=>l.id==='intl-uefa-nations'));assert.deepEqual([...new Set(LEAGUES.map(x=>x.sport))].sort(),['baseball','basketball','soccer']);});
 test('date validation',()=>{assert.ok(validDate('2026-11-13'));assert.ok(!validDate('2026-02-30'));assert.ok(!validDate('2026-13-01'));});
 function testHistory(g){
  const start=new Date(g.date).getTime(),out=[];
