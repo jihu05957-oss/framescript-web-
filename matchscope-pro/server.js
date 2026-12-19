@@ -40,7 +40,7 @@ async function handler(req,res){
   try{return send(res,200,await pipeline.start(date));}
   catch(error){return send(res,429,{error:String(error.message||error).slice(0,240)})}
  }
- if(route==='/api/games'||route==='/api/analysis'){
+ if(route==='/api/games'||route==='/api/analysis'||route==='/api/scouting'){
  const date=url.searchParams.get('date');
  if(!validDate(date))return send(res,400,{error:'YYYY-MM-DD 형식의 유효한 날짜를 입력하세요.'});
  const demo=url.searchParams.get('demo')==='1';
@@ -51,6 +51,11 @@ async function handler(req,res){
  }
  const id=url.searchParams.get('id');
  if(!id||id.length>120)return send(res,400,{error:'경기 ID를 확인하세요.'});
+ if(route==='/api/scouting'){
+  if(demo)return send(res,400,{error:'실제 경기만 지원합니다.'});
+  const data=await pipeline.researchOne(date,id);
+  return send(res,200,await require('./scouting').scout(data));
+ }
  if(!demo)return send(res,200,await pipeline.researchOne(date,id));
  const started=Date.now();
  const game=demo?demoGames(date).find(g=>g.id===id):await findGame(date,id);
