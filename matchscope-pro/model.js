@@ -79,8 +79,8 @@ function model(game,history=[],context={}){
  for(const x of dist){if(x.h>x.a)home+=x.p;else if(x.h<x.a)away+=x.p;else draw+=x.p;
  if(x.h>0&&x.a>0)btts+=x.p;}
  if(sport!=='soccer'){home+=draw/2;away+=draw/2;}
- const lines=base.lines.map(line=>{let over=0;for(const x of dist)if(x.h+x.a>line)over+=x.p;return {line,over,under:1-over};});
- const defaultLine=sport==='soccer'?2.5:sport==='baseball'?8.5:221.5;
+ const lines=(game.league==="kbl"?[144.5,149.5,154.5,159.5,164.5]:base.lines).map(line=>{let over=0;for(const x of dist)if(x.h+x.a>line)over+=x.p;return {line,over,under:1-over};});
+ const defaultLine=sport==='soccer'?2.5:sport==='baseball'?8.5:game.league==="kbl"?154.5:221.5;
  const target=lines.find(x=>x.line===defaultLine)||lines[0];
  const rank=[{id:'home',label:game.home.name+' 승',prob:home},...(sport==='soccer'?[{id:'draw',label:'무승부',prob:draw}]:[]),{id:'away',label:game.away.name+' 승',prob:away}].sort((x,y)=>y.prob-x.prob);
  const choices=[...rank,{id:'under',label:target.line+' 언더',prob:target.under},{id:'over',label:target.line+' 오버',prob:target.over}].sort((x,y)=>y.prob-x.prob);
@@ -94,10 +94,10 @@ function model(game,history=[],context={}){
  explanation.push('추정 기대 득점은 홈 '+expH.toFixed(2)+', 원정 '+expA.toFixed(2)+'입니다. '+(sport==='basketball'?'정규분포 근사':'포아송 분포')+'로 점수 분포를 계산했습니다.');
  explanation.push('가장 높은 모델 확률은 '+choices[0].label+' '+(choices[0].prob*100).toFixed(1)+'%입니다. 수익을 보장하거나 특정 베팅을 권유하는 수치는 아닙니다.');
  if(sport!=='soccer')explanation.push('동점 확률은 승패 양쪽에 절반씩 배분했으며 실제 연장전/무승부 규정은 별도로 반영하지 않았습니다.');
- explanation.push('현재 예측은 양 팀 최근 실제 결과의 득·실점만 반영한 간이 모델입니다. 상대 팀 전력 수준·FIFA/클럽 Elo·부상·선발 등은 검증된 데이터 없이는 반영하지 않으므로 예측 확률을 확정적인 실력 비교로 해석하면 안 됩니다.');
+ explanation.push('최근 득실점과 고정 기준값을 사용하며 국가대표 경기에는 자체 Elo도 적용합니다. 선발·부상·시장 배당·외부 전망은 확률 계산에서 제외합니다.');
  return {sport,league:game.league,gameId:game.id,home:h,away:a,strength:hasElo?strength:null,available:true,expected:{home:expH,away:expA,total:expH+expA},
  probabilities:{home,draw:sport==='soccer'?draw:null,away,btts:sport==='soccer'?btts:null},
- lines,topScores:dist.sort((x,y)=>y.p-x.p).slice(0,5),rank,choices,defaultLine,confidence,
+ trace:{prior,neutral,hw,aw,hOff,hDef,aOff,aDef,sd:base.sd,elo:international&&hasElo?clamp((strength.homeRating-strength.awayRating)/550,-0.55,0.55):null},lines,topScores:dist.sort((x,y)=>y.p-x.p).slice(0,5),rank,choices,defaultLine,confidence,
  dataQuality:{usedCompletedGames:sample,homeGames:h.count,awayGames:a.count,level:confidence,source:'실제 최근 경기 기반 수축평균 + 확률분포',note:international?'최근 24개월 A매치 기록과 자체 Elo를 결합한 검증 전 추정치 · 데이터 마지막 경기 '+(strength.sourceLastMatch||'미확인'):sample<12?'경기 표본이 적어 불확실성이 큽니다.':'선발·부상·상대 전력 등 변수는 미반영'},
  explanation,isFinished:game.status==='final',modelVersion:'1.2.0'};
 }
