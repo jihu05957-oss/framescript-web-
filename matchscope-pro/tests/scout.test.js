@@ -26,3 +26,10 @@ test('KBL uses its own reference and normalized probabilities',()=>{
  assert.equal(m.defaultLine,154.5);assert(Math.abs(m.probabilities.home+m.probabilities.away-1)<1e-8);
  assert.equal(m.trace.hw,1/3);
 });
+test('Pair availability tables with matching dated forecasts',()=>{
+ const {injuryTables}=require('../previews');
+ const html='Brentford vs Newcastle 19 Dec 2026 Our prediction for this match is Brentford 2 - 2 Newcastle, a Draw.'+
+ ['A. Test','B. Test'].map(x=>'<table><tr><th>Player</th><th>Reason</th><th>Status</th></tr><tr><td>'+x+'</td><td>Knock</td><td>Out</td></tr></table>').join('');
+ assert.equal(injuryTables(g,html)[1][0].name,'B. Test');
+ assert.equal(injuryTables(g,html.replace('2026','2025'))[0].length,0);
+});
