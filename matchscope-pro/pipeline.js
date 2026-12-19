@@ -45,6 +45,22 @@ async function researchOne(date,id,{demo=false}={}){
   outOfDate();return result;
  }catch(error){ANALYSES.delete(cacheKey);throw error;}
 }
+function audit(data,scout){
+ const {game:g,extra,history,prediction:m,insights}=data;
+ const teams=scout?.teams||[];
+ const h2h=history.filter(e=>e.status==='final'&&Date.parse(e.date)<Date.parse(g.date)&&Number.isFinite(e.home.score)&&Number.isFinite(e.away.score)&&
+ [e.home.id,e.away.id].includes(g.home.id)&&[e.home.id,e.away.id].includes(g.away.id)).length;
+ const upcoming=g.status==='scheduled'&&Date.parse(g.date)>Date.now();
+ return {recent:[m.home.count,m.away.count],h2h,odds:extra.odds?.length||0,news:insights.coverage.headlines,
+  next:Object.values(insights.teams).filter(t=>t.rest.next).length,errors:data.errors.length+(extra.sourceChecks||[]).filter(x=>!x.ok).length,
+  upcoming,injury:upcoming&&scout?teams.filter(t=>t.availability.length).length:null,
+  listed:scout?teams.filter(t=>t.full).length:null,
+  roster:scout?teams.filter(t=>t.full||t.expected?.list.length===t.n).length:null,
+  foreign:scout?scout.rows.length:null};
+}
+function compact(data,scout){
+ return {id:data.game.id,verdict:data.prediction.verdict||null,note:data.prediction.available?'':data.prediction.dataQuality.note,audit:audit(data,scout)};
+}
 function dateInRange(date){
  if(!/^\d{4}-\d\d-\d\d$/.test(date||''))return false;
  const d=Date.parse(date+'T12:00:00Z');if(!Number.isFinite(d))return false;
@@ -54,7 +70,7 @@ function status(date){
  const job=JOBS.get(date);
  if(!job)return {date,state:'not-started',total:0,done:0,complete:0,insufficient:0,errors:0,generatedAt:null};
  const {ids,index,ready,insufficient,errors,done}=job;
- return {date,state:done?'finished':'running',total:ids.length,done:index,complete:ready,insufficient,errors,
+ return {date,summaries:Object.values(job.summaries),state:done?'finished':'running',total:ids.length,done:index,complete:ready,insufficient,errors,
   generatedAt:new Date(job.at).toISOString(),lastUpdate:job.updatedAt?new Date(job.updatedAt).toISOString():null,
   notice:'분석 작업은 서버 인스턴스가 실행 중인 동안만 유지됩니다. 무료 서버 중단 시 재시작이 필요합니다.'};
 }
@@ -65,7 +81,7 @@ async function start(date){
  if(existing?.done&&Date.now()-existing.at<TTL)return status(date);
  if([...JOBS.values()].filter(j=>!j.done).length>=MAX_JOBS)throw Error('다른 날짜의 전 경기 분석이 진행 중입니다. 잠시 후 다시 시도해 주세요.');
  const day=await listDay(date),ids=day.games.slice(0,MAX_GAMES).map(g=>g.id);
- const job={ids,index:0,ready:0,insufficient:0,errors:0,done:false,at:Date.now(),updatedAt:Date.now()};
+ const job={ids,summaries:Object.create(null),index:0,ready:0,insufficient:0,errors:0,done:false,at:Date.now(),updatedAt:Date.now()};
  JOBS.set(date,job);
  let cursor=0;
  const work=async()=>{
@@ -73,15 +89,24 @@ async function start(date){
    const id=ids[cursor++];
    try{
     const data=await researchOne(date,id);
+    job.summaries[id]=compact(data);
     if(data.prediction.available)job.ready++;else job.insufficient++;
-   }catch(e){job.errors++;console.warn('Batch research failed',JSON.stringify({date,id,reason:String(e.message||e).slice(0,100)}));}
+    if(job.summaries[id].audit.upcoming){
+     try{job.summaries[id]=compact(data,await require('./scouting').scout(data))}
+     catch{job.summaries[id].scoutError=true}
+    }
+   }catch(e){job.summaries[id]={id,note:'조사 실패 · 상세 분석에서 재시도'};job.errors++;console.warn('Batch research failed',JSON.stringify({date,id,reason:String(e.message||e).slice(0,100)}));}
    job.index++;job.updatedAt=Date.now();
   }
  };
  // Fire-and-forget only while Node server runs. Never claim durable scheduling.
- Promise.all(Array.from({length:Math.min(CONCURRENCY,ids.length)},()=>work())).then(()=>{job.done=true;job.updatedAt=Date.now();}).catch(e=>{job.done=true;console.warn('Batch worker failed',String(e.message||e));});
+ Promise.all(Array.from({length:Math.min(CONCURRENCY,ids.length)},()=>work())).then(()=>{job.done=true;job.updatedAt=Date.now();
+ const rows=Object.values(job.summaries).map(x=>x.audit).filter(Boolean),future=rows.filter(a=>a.upcoming);
+ const count=xs=>Object.fromEntries(['h2h','odds','news','next','injury','roster','listed','foreign','errors'].map(k=>[k,xs.filter(a=>a[k]>0).length]));
+ console.info('Coverage audit '+JSON.stringify({date,done:job.index,ready:job.ready,total:rows.length,all:count(rows),scheduled:future.length,upcoming:count(future),both:future.filter(a=>a.roster===2).length}));
+ }).catch(e=>{job.done=true;console.warn('Batch worker failed',String(e.message||e));});
  if(!ids.length){job.done=true;}
  outOfDate();
  return status(date);
 }
-module.exports={researchOne,start,status,dateInRange};
+module.exports={compact,researchOne,start,status,dateInRange};
