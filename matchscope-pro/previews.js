@@ -18,6 +18,32 @@ const feature={
  ['LeagueLane','3–1','https://leaguelane.com/predictions/sevilla-vs-racing-santander-2026-12-19/']]
 };
 for(const [pair,score] of Object.entries({'bournemouth-vs-coventry-city':'3–0','leeds-vs-fulham':'2–0','man-city-vs-hull-city':'2–1','liverpool-vs-tottenham':'3–1'}))feature['2026-12-19/epl/'+pair]=[['Sports Mole',score,sm]];
+for(const [league,article,scores] of [
+ ['bundesliga','borussia-dortmund/predictions-bundesliga/feature/dortmund-to-maintain-title-advantage-saturdays-bundesliga-predictions_611507',{'bayer-leverkusen-vs-eintracht-frankfurt':'3–1','fc-augsburg-vs-sc-paderborn-07':'3–1','mainz-vs-fc-cologne':'2–2','mainz-vs-koln':'2–2','sv-elversberg-vs-hamburg-sv':'2–1','rb-leipzig-vs-borussia-dortmund':'1–2'}],
+ ['seriea','sassuolo/serie-a-predictions/feature/milan-to-conquer-como-saturdays-serie-a-predictions_611484',{'sassuolo-vs-parma':'2–1','milan-vs-como':'2–1','as-roma-vs-juventus':'2–2'}],
+ ['laliga','barcelona/race-for-the-la-liga-title/feature/barcelona-to-continue-winning-run-saturdays-la-liga-predictions_611436',{'sevilla-vs-racing-santander':'2–1','valencia-vs-espanyol':'1–1','osasuna-vs-villarreal':'1–1','barcelona-vs-real-sociedad':'3–1'}]
+])for(const [pair,score] of Object.entries(scores)){
+ const id='2026-12-19/'+league+'/'+pair;
+ (feature[id]??=[]).push(['Sports Mole',score,'https://www.sportsmole.co.uk/football/'+article+'.html']);
+}
+function fpURL(g){
+ const [date,league,pair]=previewKey(g).split('/');
+ if(!group[league])return null;
+ return 'https://footballpredictions.com/footballpredictions/'+group[league]+'predictions/'+pair+'-prediction-'+date.split('-').reverse().join('-')+'/';
+}
+const clean=s=>s.replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;|\s+/gi,' ').trim();
+function injuryTables(g,html){
+ const [date,,pair]=previewKey(g).split('/');
+ if(!html||!parse('FootballPredictions',html,pair,date))return [[],[]];
+ const tables=[...html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)].map(x=>x[1]).filter(x=>/Player\s+Reason\s+Status/i.test(clean(x)));
+ if(tables.length!==2)return [[],[]];
+ return tables.map(t=>[...t.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].flatMap(x=>{
+  const [name,note,status]=[...x[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(c=>clean(c[1]));
+  if(!name||name.length>55||!/^(Out|Doubtful|Suspended|Questionable)$/i.test(status))return [];
+  return [{name,note:note.slice(0,70),status,source:'FootballPredictions',url:fpURL(g)}];
+ }));
+}
+
 function previewKey(g){
  const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(g.date));
  return date+'/'+g.league+'/'+key(g.home.name)+'-vs-'+key(g.away.name);
@@ -45,9 +71,9 @@ function parse(site,html,pair,date){
  return reverse?match[3]+'–'+match[2]:match[2]+'–'+match[3];
 }
 async function previews(g,read){
- const id=previewKey(g),[date,league,pair]=id.split('/'),rows=[...(feature[id]||[])];
+ const id=previewKey(g),[date,league,pair]=id.split('/'),rows=(feature[id]||[]).map(([site,score,url,note])=>[site,score,url,note||"",true]);
  if(!group[league])return rows;
- const urls=[['FootballPredictions','https://footballpredictions.com/footballpredictions/'+group[league]+'predictions/'+pair+'-prediction-'+date.split('-').reverse().join('-')+'/'],['LeagueLane','https://leaguelane.com/predictions/'+pair+'-'+date+'/']];
+ const urls=[['FootballPredictions',fpURL(g)],['LeagueLane','https://leaguelane.com/predictions/'+pair+'-'+date+'/']];
  if(league==='epl')urls.push(['FPL Dave','https://www.fpldave.com/premier-league/predictions/'+pair]);
  await Promise.allSettled(urls.map(async([site,url])=>{
   if(rows.some(x=>x[0]===site))return;
@@ -56,4 +82,4 @@ async function previews(g,read){
  }));
  return rows;
 }
-module.exports={news,previews,key,parse};
+module.exports={fpURL,injuryTables,news,previews,key,parse};
